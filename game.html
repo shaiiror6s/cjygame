@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>멍냥이 찰칵! — 멍냥공방</title>
+<meta name="description" content="튀어나오는 멍냥이를 찰칵! 30초 사진 찍기 게임">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* 멍냥공방 홈페이지와 같은 색 */
+  :root{--ink:#2B2118;--muted:#5E4D40;--muted2:#6B5A4C;--line:#EADCCB;--line2:#D8C8B5;--ground:#FFF8F0;--sand:#F4EBDF;--ph:#E9DFD2;--accent:#C2541F;--rust:#8A3A12;--green:#2F6B5E}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--ground);color:var(--ink);
+    font-family:'Noto Sans KR',system-ui,sans-serif;
+    display:flex;justify-content:center;
+    user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  }
+  .display{font-family:'Jua',sans-serif;font-weight:400}
+  .app{width:100%;max-width:460px;min-height:100%;padding:16px 16px 28px;display:flex;flex-direction:column}
+
+  header{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .logo{display:flex;align-items:center;gap:8px;font-size:24px;text-decoration:none;color:var(--ink)}
+  .icon-btn{border:1.5px solid var(--line2);background:#fff;border-radius:999px;width:44px;height:44px;font-size:19px;cursor:pointer}
+
+  .hud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .hud div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center}
+  .hud small{display:block;font-size:11px;color:var(--muted2)}
+  .hud b{font-family:'Jua',sans-serif;font-weight:400;font-size:26px;color:var(--ink)}
+  .hud .score b{color:var(--accent)}
+  .timebar{height:8px;background:var(--ph);border-radius:99px;overflow:hidden}
+  .timebar span{display:block;height:100%;width:100%;background:var(--accent);transition:width .25s linear}
+  .combo{height:30px;line-height:30px;text-align:center;font-family:'Jua',sans-serif;font-size:18px;color:var(--rust)}
+
+  /* 판: 방석 9개 */
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#fff;border:1px solid var(--line);border-radius:24px;padding:14px}
+  .board.shake{animation:shake .25s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .hole{
+    position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;cursor:pointer;
+    background:radial-gradient(circle at 50% 58%,#6B5A4C 0 46%,#D8C8B5 47% 60%,var(--sand) 61% 100%);
+    box-shadow:inset 0 5px 10px rgba(43,33,24,.25);
+  }
+  .char{
+    position:absolute;left:8%;right:8%;bottom:-100%;height:84%;
+    transition:bottom .12s ease-out;pointer-events:none;
+  }
+  .char svg{width:100%;height:100%;display:block}
+  .hole.up .char{bottom:4%}
+  .hole.hit .char{transform:scale(.88)}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+  .hole.hit .flash{animation:flash .25s}
+  @keyframes flash{0%{opacity:.95}100%{opacity:0}}
+  .pop{
+    position:absolute;top:8%;left:50%;transform:translateX(-50%);
+    font-family:'Jua',sans-serif;font-size:22px;pointer-events:none;
+    animation:rise .6s forwards;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;
+  }
+  @keyframes rise{to{top:-12%;opacity:0}}
+  .hint{margin:14px 0 0;text-align:center;font-size:13px;color:var(--muted2)}
+
+  /* 시작·결과 화면 */
+  .overlay{position:fixed;inset:0;background:rgba(43,33,24,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10;overflow:auto}
+  .overlay.hidden{display:none}
+  .card{background:var(--ground);border-radius:24px;padding:26px 22px;width:100%;max-width:380px;text-align:center;box-shadow:0 20px 40px rgba(43,33,24,.2)}
+  .eyebrow{margin:0 0 6px;font-weight:700;font-size:14px;color:var(--rust);letter-spacing:.04em}
+  .card h2{margin:0 0 8px;font-size:34px;line-height:1.2}
+  .card p{margin:6px 0;line-height:1.6;color:var(--muted)}
+  .pets{display:flex;justify-content:center;gap:6px;margin-bottom:6px}
+  .pets svg{width:78px;height:78px}
+  .rules{list-style:none;text-align:left;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:14px 0;color:var(--ink)}
+  .rules li{display:flex;align-items:center;gap:10px;margin:6px 0;line-height:1.4}
+  .rules svg{width:30px;height:30px;flex:none}
+  .rules .em{width:30px;text-align:center;font-size:20px;flex:none}
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;margin-top:10px;text-decoration:none;font-family:inherit}
+  .btn.fill{border:none;background:var(--accent);color:#fff}
+  .btn.line{border:1.5px solid var(--ink);background:#fff;color:var(--ink)}
+  .final{font-family:'Jua',sans-serif;font-size:52px;color:var(--accent);margin:2px 0}
+  .best{font-size:14px}
+  .new-best{color:var(--rust);font-weight:700}
+  .coupon{
+    position:relative;margin:16px 0 6px;padding:18px 16px;border-radius:18px;
+    background:#fff;border:2px dashed var(--accent);
+  }
+  .coupon .tier{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
+  .coupon .title{font-family:'Jua',sans-serif;font-size:26px;color:var(--ink);margin:8px 0 2px}
+  .coupon .shop{font-size:14px;color:var(--muted)}
+  .coupon .note{font-size:12px;color:var(--muted2);margin-top:6px}
+  .no-coupon{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="logo display" id="logoLink" href="#">
+      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><g fill="#C2541F"><ellipse cx="32" cy="42" rx="13" ry="11"/><ellipse cx="15" cy="28" rx="6" ry="8"/><ellipse cx="25" cy="16" rx="6" ry="8"/><ellipse cx="39" cy="16" rx="6" ry="8"/><ellipse cx="49" cy="28" rx="6" ry="8"/></g></svg>
+      <span id="brandName">멍냥공방</span>
+    </a>
+    <button class="icon-btn" id="muteBtn" aria-label="소리 켜기/끄기">🔊</button>
+  </header>
+
+  <div class="hud">
+    <div class="score"><small>점수</small><b id="score">0</b></div>
+    <div><small>남은 시간</small><b id="time">30</b></div>
+    <div><small>레벨</small><b id="level">1</b></div>
+    <div><small>최고 기록</small><b id="best">0</b></div>
+  </div>
+  <div class="timebar"><span id="timebar"></span></div>
+  <div class="combo" id="combo"></div>
+
+  <div class="board" id="board"></div>
+  <p class="hint">방석에서 고개를 내민 멍냥이를 터치해서 찰칵! 찍어 주세요</p>
+</div>
+
+<!-- 시작 화면 -->
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <div class="pets" id="startPets"></div>
+    <p class="eyebrow" id="startEyebrow"></p>
+    <h2 class="display" id="startTitle"></h2>
+    <p id="startDesc"></p>
+    <ul class="rules" id="rules"></ul>
+    <button class="btn fill" id="startBtn">찰칵! 시작하기</button>
+  </div>
+</div>
+
+<!-- 결과 화면 -->
+<div class="overlay hidden" id="resultScreen">
+  <div class="card">
+    <p class="eyebrow">오늘 찍은 멍냥이 사진</p>
+    <div class="final" id="finalScore">0점</div>
+    <p class="best" id="bestMsg"></p>
+    <div id="couponArea"></div>
+    <button class="btn fill" id="retryBtn">다시 하기</button>
+    <a class="btn line" id="homeBtn" href="#" target="_blank" rel="noopener">멍냥공방 굿즈 보러 가기</a>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   ★ 내용 바꾸기: 여기만 고치면 됩니다 ★
+   (전화번호·학번 같은 개인정보는 넣지 마세요. 공개 페이지입니다.)
+   ========================================================= */
+const CONFIG = {
+  businessName: "멍냥공방",
+  gameName: "멍냥이 찰칵!",
+  tagline: "사진 한 장으로 시작하는 맞춤 굿즈",
+  homepageUrl: "https://shaiiror6s.github.io/cjy/",
+  gameSeconds: 30,
+  coupons: [ // 높은 점수부터
+    { min: 40, tier: "골드 집사", title: "굿즈 1개 20% 할인" },
+    { min: 30, tier: "실버 집사", title: "이름 각인 무료" },
+    { min: 20, tier: "브론즈 집사", title: "키링 10% 할인" },
+  ],
+};
+/* ========================================================= */
+
+// ---------- 캐릭터 그림 (홈페이지 색으로 그림) ----------
+const ART = {
+  dog: `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <ellipse cx="20" cy="46" rx="13" ry="25" fill="#8A6F57" transform="rotate(14 20 46)"/>
+    <ellipse cx="80" cy="46" rx="13" ry="25" fill="#8A6F57" transform="rotate(-14 80 46)"/>
+    <ellipse cx="50" cy="56" rx="32" ry="34" fill="#F3E9D7"/>
+    <ellipse cx="62" cy="40" rx="12" ry="10" fill="#E9DFD2"/>
+    <ellipse cx="50" cy="70" rx="18" ry="14" fill="#FFFDFA"/>
+    <circle cx="38" cy="50" r="5" fill="#2B2118"/><circle cx="62" cy="50" r="5" fill="#2B2118"/>
+    <circle cx="39.5" cy="48.5" r="1.6" fill="#fff"/><circle cx="63.5" cy="48.5" r="1.6" fill="#fff"/>
+    <ellipse cx="50" cy="63" rx="7" ry="5" fill="#2B2118"/>
+    <path d="M44 70 Q50 75 56 70" stroke="#2B2118" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M46 73 Q50 84 54 73 Z" fill="#E98C7B"/>
+    <circle cx="28" cy="64" r="5" fill="#F2B8A2" opacity=".7"/><circle cx="72" cy="64" r="5" fill="#F2B8A2" opacity=".7"/>
+  </svg>`,
+  cat: `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M20 46 L18 10 L46 30 Z" fill="#C2541F"/><path d="M80 46 L82 10 L54 30 Z" fill="#C2541F"/>
+    <path d="M24 38 L23 18 L39 30 Z" fill="#F2B8A2"/><path d="M76 38 L77 18 L61 30 Z" fill="#F2B8A2"/>
+    <ellipse cx="50" cy="58" rx="34" ry="31" fill="#E58A4E"/>
+    <path d="M40 30 Q50 38 60 30" stroke="#C2541F" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M44 36 Q50 41 56 36" stroke="#C2541F" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="50" cy="71" rx="16" ry="12" fill="#FFF1E6"/>
+    <ellipse cx="37" cy="54" rx="5" ry="6.5" fill="#2B2118"/><ellipse cx="63" cy="54" rx="5" ry="6.5" fill="#2B2118"/>
+    <circle cx="38.5" cy="52" r="1.7" fill="#fff"/><circle cx="64.5" cy="52" r="1.7" fill="#fff"/>
+    <path d="M46 64 L54 64 L50 68 Z" fill="#E98C7B"/>
+    <path d="M50 68 Q46 74 42 71 M50 68 Q54 74 58 71" stroke="#2B2118" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g stroke="#8A3A12" stroke-width="1.6" stroke-linecap="round"><path d="M30 66 L12 63"/><path d="M30 70 L13 72"/><path d="M70 66 L88 63"/><path d="M70 70 L87 72"/></g>
+  </svg>`,
+  bath: `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="30" cy="34" r="12" fill="#fff" stroke="#A9BFA8" stroke-width="2"/>
+    <circle cx="50" cy="26" r="14" fill="#fff" stroke="#A9BFA8" stroke-width="2"/>
+    <circle cx="70" cy="34" r="11" fill="#fff" stroke="#A9BFA8" stroke-width="2"/>
+    <circle cx="80" cy="18" r="5" fill="#fff" stroke="#A9BFA8" stroke-width="2"/>
+    <path d="M10 44 H90 V56 Q90 82 64 84 H36 Q10 82 10 56 Z" fill="#2F6B5E"/>
+    <rect x="6" y="40" width="88" height="9" rx="4.5" fill="#3E8070"/>
+    <path d="M30 84 L26 94 M70 84 L74 94" stroke="#2F6B5E" stroke-width="5" stroke-linecap="round"/>
+    <text x="50" y="72" text-anchor="middle" font-family="Jua, sans-serif" font-size="15" fill="#fff">목욕!</text>
+  </svg>`,
+};
+
+// ---------- 기본 설정 ----------
+const $ = (id) => document.getElementById(id);
+const HOLES = 9;
+const BEST_KEY = "meongnyang_best";
+let score = 0, timeLeft = CONFIG.gameSeconds, streak = 0, level = 1, playing = false, timers = [];
+let muted = false, audioCtx = null;
+
+document.title = CONFIG.gameName + " — " + CONFIG.businessName;
+$("brandName").textContent = CONFIG.businessName;
+$("logoLink").href = CONFIG.homepageUrl;
+$("homeBtn").href = CONFIG.homepageUrl;
+$("homeBtn").textContent = CONFIG.businessName + " 굿즈 보러 가기";
+$("startPets").innerHTML = ART.dog + ART.cat;
+$("startEyebrow").textContent = CONFIG.businessName + " 미니 게임";
+$("startTitle").textContent = CONFIG.gameName;
+$("startDesc").innerHTML = `방석에서 고개를 내미는 멍냥이를<br>${CONFIG.gameSeconds}초 안에 최대한 많이 찍어 주세요!`;
+$("rules").innerHTML = `
+  <li>${ART.dog}${ART.cat}<span>멍냥이를 터치하면 찰칵! <b>+1점</b></span></li>
+  <li><span class="em">🔥</span><span>연속 3번 찍으면 그때부터 <b>+2점</b>씩<br><small>빈 방석을 누르면 콤보가 끊겨요</small></span></li>
+  <li>${ART.bath}<span>목욕통을 누르면 다들 도망가요 <b>−3점</b></span></li>
+  <li><span class="em">⏱️</span><span>10초마다 점점 빨라져요</span></li>
+  <li><span class="em">🎟️</span><span><b>${Math.min(...CONFIG.coupons.map(c => c.min))}점 이상</b>이면 가상 쿠폰을 드려요</span></li>`;
+
+// ---------- 최고 기록 (이 휴대폰에 저장) ----------
+function getBest(){ try { return parseInt(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; } }
+function setBest(v){ try { localStorage.setItem(BEST_KEY, v); } catch (e) {} }
+$("best").textContent = getBest();
+
+// ---------- 방석 9개 만들기 ----------
+const board = $("board");
+const holes = [];
+for (let i = 0; i < HOLES; i++) {
+  const h = document.createElement("div");
+  h.className = "hole";
+  h.innerHTML = '<div class="char"></div><div class="flash"></div>';
+  h.dataset.type = "";
+  h.addEventListener("pointerdown", (e) => { e.preventDefault(); whack(h); });
+  board.appendChild(h);
+  holes.push(h);
+}
+
+// ---------- 효과음 (파일 없이 소리 생성) ----------
+function tone(freq, dur, type = "square", vol = 0.07, delay = 0) {
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime + delay;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + dur);
+  } catch (e) {}
+}
+function shutter() { // 카메라 찰칵 소리
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const len = audioCtx.sampleRate * 0.06;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+    g.gain.value = 0.35; src.buffer = buf; src.connect(g); g.connect(audioCtx.destination); src.start();
+  } catch (e) {}
+}
+const sfx = {
+  hit:   () => { shutter(); tone(880, .08, "triangle", .06, .03); },
+  combo: () => { shutter(); tone(988, .07, "triangle", .07, .03); tone(1319, .1, "triangle", .07, .09); },
+  bath:  () => { tone(300, .12, "sine", .1); tone(200, .25, "sine", .1, .1); },
+  miss:  () => tone(220, .05, "triangle", .04),
+  end:   () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, "triangle", .07, i * .12)),
+};
+$("muteBtn").addEventListener("click", () => {
+  muted = !muted;
+  $("muteBtn").textContent = muted ? "🔇" : "🔊";
+});
+
+// ---------- 난이도: 10초마다 빨라짐 ----------
+const SPEEDS = [ { gap: 750, stay: 1000 }, { gap: 550, stay: 750 }, { gap: 380, stay: 550 } ];
+const speed = () => SPEEDS[Math.min(level - 1, SPEEDS.length - 1)];
+
+// ---------- 게임 진행 ----------
+function startGame() {
+  score = 0; streak = 0; level = 1;
+  timeLeft = CONFIG.gameSeconds; playing = true;
+  updateHud(); showCombo("");
+  $("startScreen").classList.add("hidden");
+  $("resultScreen").classList.add("hidden");
+  holes.forEach(h => { h.classList.remove("up", "hit"); h.dataset.type = ""; });
+  timers.push(setInterval(tick, 1000));
+  spawnLoop();
+}
+
+function tick() {
+  timeLeft--;
+  level = Math.min(3, Math.floor((CONFIG.gameSeconds - timeLeft) / 10) + 1);
+  updateHud();
+  if (timeLeft <= 0) endGame();
+}
+
+function spawnLoop() {
+  if (!playing) return;
+  spawn();
+  timers.push(setTimeout(spawnLoop, speed().gap + Math.random() * 200));
+}
+
+function spawn() {
+  const empty = holes.filter(h => !h.classList.contains("up"));
+  if (!empty.length) return;
+  const h = empty[Math.floor(Math.random() * empty.length)];
+  const r = Math.random();
+  const type = r < 0.18 ? "bath" : (r < 0.59 ? "dog" : "cat"); // 목욕통 18%
+  h.dataset.type = type;
+  h.querySelector(".char").innerHTML = ART[type];
+  h.classList.remove("hit");
+  h.classList.add("up");
+  timers.push(setTimeout(() => {
+    if (h.dataset.type) { h.classList.remove("up"); h.dataset.type = ""; }
+  }, speed().stay));
+}
+
+function whack(h) {
+  if (!playing) return;
+  const type = h.dataset.type;
+
+  if (!type) { // 빈 방석
+    if (streak > 0) showCombo("앗, 콤보가 끊겼어요");
+    streak = 0;
+    sfx.miss();
+    return;
+  }
+
+  h.dataset.type = "";
+  h.classList.add("hit");
+  setTimeout(() => h.classList.remove("up"), 160);
+
+  if (type === "bath") {
+    score = Math.max(0, score - 3);
+    streak = 0;
+    pop(h, "−3", "#8A3A12");
+    sfx.bath();
+    shake();
+    showCombo("목욕 시간이라 다들 도망갔어요!");
+  } else {
+    streak++;
+    const pts = streak >= 3 ? 2 : 1;
+    score += pts;
+    pop(h, (pts === 2 ? "찰칵! +" : "+") + pts, pts === 2 ? "#C2541F" : "#2F6B5E");
+    pts === 2 ? sfx.combo() : sfx.hit();
+    shake();
+    showCombo(streak >= 3 ? `🔥 ${streak} 콤보! 한 장에 +2점` : streak === 2 ? "한 번 더 찍으면 콤보예요!" : "");
+  }
+  updateHud();
+}
+
+function endGame() {
+  playing = false;
+  timers.forEach(t => { clearTimeout(t); clearInterval(t); });
+  timers = [];
+  holes.forEach(h => { h.classList.remove("up"); h.dataset.type = ""; });
+  showCombo("");
+  sfx.end();
+
+  const prevBest = getBest();
+  const isNew = score > prevBest;
+  if (isNew) setBest(score);
+  $("best").textContent = Math.max(score, prevBest);
+
+  $("finalScore").textContent = score + "점";
+  $("bestMsg").innerHTML = isNew && score > 0
+    ? '<span class="new-best">🎉 최고 기록을 새로 세웠어요!</span>'
+    : "최고 기록은 " + prevBest + "점이에요";
+
+  const c = CONFIG.coupons.find(c => score >= c.min);
+  const minNeed = Math.min(...CONFIG.coupons.map(c => c.min));
+  $("couponArea").innerHTML = c
+    ? `<div class="coupon">
+         <span class="tier">${c.tier} 쿠폰</span>
+         <div class="title">${c.title}</div>
+         <div class="shop">${CONFIG.businessName} · ${CONFIG.tagline}</div>
+         <div class="note">(수업용 가상 쿠폰)</div>
+       </div>`
+    : `<div class="no-coupon"><p style="margin:0">${minNeed}점 이상이면 쿠폰을 드려요.<br><b style="color:#C2541F">${minNeed - score}점</b>만 더 찍어 볼까요?</p></div>`;
+
+  setTimeout(() => $("resultScreen").classList.remove("hidden"), 400);
+}
+
+// ---------- 화면 표시 도우미 ----------
+function updateHud() {
+  $("score").textContent = score;
+  $("time").textContent = Math.max(0, timeLeft);
+  $("level").textContent = level;
+  $("timebar").style.width = (Math.max(0, timeLeft) / CONFIG.gameSeconds * 100) + "%";
+}
+function pop(h, text, color) {
+  const p = document.createElement("div");
+  p.className = "pop"; p.textContent = text; p.style.color = color;
+  h.appendChild(p);
+  setTimeout(() => p.remove(), 600);
+}
+function shake() {
+  board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake");
+  if (navigator.vibrate && !muted) navigator.vibrate(30);
+}
+function showCombo(t) { $("combo").textContent = t; }
+
+$("startBtn").addEventListener("click", startGame);
+$("retryBtn").addEventListener("click", startGame);
+</script>
+</body>
+</html>
